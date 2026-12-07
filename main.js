@@ -1,83 +1,86 @@
-// main.js
+const menuBtn = document.querySelector(".menu-btn");
+const nav = document.getElementById("nav");
+if (menuBtn) {
+  menuBtn.addEventListener("click", function () {
+    nav.classList.toggle("open");
+    menuBtn.setAttribute("aria-expanded", nav.classList.contains("open"));
+  });
+}
 
-// Smooth scroll for nav & anchor links
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-        const href = this.getAttribute('href');
-        if (href && href.startsWith('#')) {
-            e.preventDefault();
-            const target = document.querySelector(href);
-            if (target) target.scrollIntoView({ behavior: 'smooth' });
-        }
+const filterButtons = document.querySelectorAll(".filter");
+const items = document.querySelectorAll(".item");
+filterButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    filterButtons.forEach(function (b) { b.classList.remove("active"); });
+    button.classList.add("active");
+    const drop = button.dataset.filter;
+    items.forEach(function (item) {
+      if (drop === "all" || item.dataset.drop === drop) {
+        item.classList.remove("hide");
+      } else {
+        item.classList.add("hide");
+      }
     });
+  });
 });
 
-// Back to top
-const backToTop = document.querySelector('.back-to-top');
-if (backToTop) {
-    backToTop.addEventListener('click', function (e) {
-        e.preventDefault();
-        document.querySelector('#home').scrollIntoView({ behavior: 'smooth' });
+const form = document.getElementById("request-form");
+const statusText = document.getElementById("form-status");
+
+if (form) {
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    const problems = [];
+    form.querySelectorAll("input, select, textarea").forEach(function (field) {
+      if (field.name === "_gotcha" || field.type === "hidden") return;
+      const bad = !field.checkValidity();
+      field.setAttribute("aria-invalid", bad);
+      if (bad) {
+        if (field.id === "details") {
+          problems.push("Project details needs at least 20 characters");
+        } else if (field.id === "consent") {
+          problems.push("check the box at the bottom");
+        } else if (field.type === "email") {
+          problems.push("enter a valid email");
+        } else {
+          problems.push("fill in " + form.querySelector('label[for="' + field.id + '"]').textContent.replace("*", "").trim());
+        }
+      }
     });
-}
+    if (problems.length > 0) {
+      statusText.textContent = "Please fix the fields in red: " + problems.join(", ") + ".";
+      statusText.className = "err";
+      return;
+    }
 
-// Navbar shadow on scroll
-const navbar = document.getElementById('navbar');
-if (navbar) {
-    window.addEventListener('scroll', () => {
-        navbar.classList.toggle('scrolled', window.scrollY > 40);
-    }, { passive: true });
-}
+    if (form.action.includes("YOUR_FORM_ID")) {
+      statusText.textContent = "Demo mode: the form isn't connected to Formspree yet.";
+      statusText.className = "err";
+      return;
+    }
 
-// ── Scroll-reveal animations ──────────────────────────────────────────────────
-function initReveal() {
-    // Tag project cards individually for stagger
-    document.querySelectorAll('.projects-grid .project-card').forEach(el => {
-        el.classList.add('reveal');
-    });
-    document.querySelectorAll('.cert-card').forEach(el => {
-        el.classList.add('reveal');
-    });
+    statusText.textContent = "Sending...";
+    statusText.className = "";
 
-    // More-about blocks: text from left, image from right (reversed for .reverse)
-    document.querySelectorAll('.more-block').forEach(block => {
-        const isReverse = block.classList.contains('reverse');
-        const text  = block.querySelector('.more-text');
-        const image = block.querySelector('.more-image');
-        if (text)  { text.classList.add('reveal');  text.classList.add(isReverse ? 'from-right' : 'from-left'); }
-        if (image) { image.classList.add('reveal'); image.classList.add(isReverse ? 'from-left'  : 'from-right'); }
-    });
-
-    // Section titles & labels
-    document.querySelectorAll('.section-title, .section-label').forEach(el => {
-        el.classList.add('reveal');
-    });
-
-    // About section
-    document.querySelectorAll('.about-photo, .about-text').forEach((el, i) => {
-        el.classList.add('reveal');
-        el.classList.add(i === 0 ? 'from-left' : 'from-right');
-    });
-
-    // Observe everything
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                observer.unobserve(entry.target); // fire once
-            }
-        });
-    }, {
-        threshold: 0.12,
-        rootMargin: '0px 0px -40px 0px'
-    });
-
-    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-}
-
-// Run after DOM ready
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initReveal);
-} else {
-    initReveal();
+    fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      headers: { Accept: "application/json" }
+    })
+      .then(function (response) {
+        if (response.ok) {
+          form.reset();
+          statusText.textContent = "Thanks! We got your request and will reply within 2 business days.";
+          statusText.className = "ok";
+        } else {
+          statusText.textContent = "Something went wrong. Please try again or email hello@studio808.example.";
+          statusText.className = "err";
+        }
+      })
+      .catch(function () {
+        statusText.textContent = "Network error. Please check your connection and try again.";
+        statusText.className = "err";
+      });
+  });
 }
